@@ -209,7 +209,7 @@
 
   <div class="verban scr scr-char" role="note" aria-label="Penanda versi terbaru">
     <div class="verban-title">★ VERSI OP — SKILL DIREVISI + RANGE ATTACK NAIK ★</div>
-    <div class="verban-sub">Build OP: <b>semua Jurus &amp; Basara ke-6 jenderal DIREVISI</b> — damage skill +60–80%, durasi efek &amp; panggilan +50%, cooldown −25% &bull; <b>Range Attack naik</b>: tebasan melee +50% lebih panjang &amp; lebar, auto-lock &amp; proyektil 800px, radius area skill +40–60% &bull; <b>Summon Masamune jadi unit CC</b> (Aura Naga 220px: slow + DPS, sprite pc-masamune) &bull; musuh disesuaikan: HP biasa ±2x, bos ±2,7x, damage musuh naik ringan &bull; kesulitan <b>Mudah 1x &middot; Sedang 1,5x &middot; Sulit 3x</b> — dipilih di layar <b>Pilih Stage</b> &bull; semua Boss/Jenderal <b>kebal knockback</b> &bull; <b>Prabowo mendarat dari langit</b> &amp; <b>Jokowi tiba dengan fanfare epik</b>. <span class="verban-code">Kode build: v3 OP &mdash; 4 Des 2026</span></div>
+    <div class="verban-sub">Build OP: <b>semua Jurus &amp; Basara ke-6 jenderal DIREVISI</b> — damage skill +60–80%, durasi efek &amp; panggilan +50%, cooldown −25% &bull; <b>Range Attack naik</b>: tebasan melee +50% lebih panjang &amp; lebar, auto-lock &amp; proyektil 800px, radius area skill +40–60% &bull; <b>Basara 3 Masamune: RANTAI NAGA EKSPONENSIAL</b> — tiap basic attack bola petir bentuk naga yang kena = damage x2 dari hit sebelumnya (30 → 60 → 120 → 240 → …), reset hanya saat bentuk naga berakhir &bull; <b>Summon Masamune jadi unit CC</b> (Aura Naga 220px: slow + DPS, sprite pc-masamune) &bull; musuh disesuaikan: HP biasa ±2x, bos ±2,7x, damage musuh naik ringan &bull; kesulitan <b>Mudah 1x &middot; Sedang 1,5x &middot; Sulit 3x</b> — dipilih di layar <b>Pilih Stage</b> &bull; semua Boss/Jenderal <b>kebal knockback</b> &bull; <b>Prabowo mendarat dari langit</b> &amp; <b>Jokowi tiba dengan fanfare epik</b>. <span class="verban-code">Kode build: v4 OP &mdash; 4 Des 2026</span></div>
   </div>
 
   <div class="select scr scr-char" role="group" aria-label="Pilih karakter">
@@ -612,7 +612,7 @@ var SKILLS={
  nagamasa:{j1:'Attack Speed Naik',j2:'Tebasan Poison (DPS)',b1:'Panggil 3 Prajurit — 22 dtk',b2:'Domi Reverse — 5 dtk',b3:'Tebasan Salib Pembunuh'},
  kojuro:{j1:'Slow Waktu + Regen',j2:'Tebasan Kuat (Heavy Attack)',b1:'Slow & Regen Kuat — 15 dtk',b2:'Semua Stat x3 — 18 dtk',b3:'Masamune CC — Aura Slow+DPS 220px, 30 dtk'}
 };
-var pendingLevel=1, lastSpe2=0, dragonT=0, powerT=0, domiT=0, basaraSlowT=0, cannonRainT=0, cannonTick=0, dragons=[];
+var pendingLevel=1, lastSpe2=0, dragonT=0, dragonChain=0, powerT=0, domiT=0, basaraSlowT=0, cannonRainT=0, cannonTick=0, dragons=[];
 var selected='masamune';
   // ===== Tingkat kesulitan: pengali STAT musuh saja (HP & damage, termasuk bos + jurus/proyektilnya) =====
   var difficulty='mudah';
@@ -777,7 +777,7 @@ function reset(){
   player={x:W/2,y:H/2+40,r:18,hp:c.maxHp,maxHp:c.maxHp,face:1,faceY:0, speed:c.speed, invuln:0, atkAnim:0, comboStep:0, basara:0, char:c, buffT:0, elecT:0, elecTick:0, spdBuffT:0, slowT:0};
   enemies=[]; particles=[]; pickups=[]; slashes=[]; projectiles=[]; lightnings=[]; warnZones=[]; vortexes=[];
   allies=[]; meteors=[]; slashFx=[]; corpses=[]; popups=[]; floaters=[]; rings=[];
-  cutinT=0; pendingBasara=false; pendingEnemyBasara=false; cutinWho='player'; dragonT=0; powerT=0; domiT=0; basaraSlowT=0; cannonRainT=0; dragons=[];
+  cutinT=0; pendingBasara=false; pendingEnemyBasara=false; cutinWho='player'; dragonT=0; dragonChain=0; powerT=0; domiT=0; basaraSlowT=0; cannonRainT=0; dragons=[];
   bossWrap.style.display='none';
   ko=0; score=0; combo=0; comboTimer=0; totalHits=0; toSpawn=0; spawnTimer=0;
   setupStage(selectedStage);
@@ -859,7 +859,8 @@ function doAttack(){
   if(selected==='masamune' && dragonT>0){
     player.atkAnim=10; sSlash(); beep(1180,0.08,'sawtooth',0.05);
     var aimD=aimVec(player.x,player.y,faceVec()); var dv={x:aimD.x,y:aimD.y}; faceToward(dv); lockTarget=aimD.target;
-    projectiles.push({type:'bolt', x:player.x+dv.x*28, y:player.y+dv.y*28, vx:dv.x*7.5, vy:dv.y*7.5, r:18, dmg:Math.round(c.dmg*1.3*effDmgMul()), t:125, hitDone:false, homing:true, target:aimD.target});
+    var boltBase=Math.round(c.dmg*1.3*effDmgMul()); // basis RANTAI NAGA: damage bola petir bentuk naga saat ini — damage sebenarnya dihitung saat kena (base x 2^(hit-1))
+    projectiles.push({type:'bolt', x:player.x+dv.x*28, y:player.y+dv.y*28, vx:dv.x*7.5, vy:dv.y*7.5, r:18, dmg:boltBase, baseDmg:boltBase, dragonBasic:true, chainCounted:false, t:125, hitDone:false, homing:true, target:aimD.target});
     burst(player.x+dv.x*28, player.y+dv.y*28, 6, '#fde047');
     return;
   }
@@ -1142,8 +1143,8 @@ function executeBasara(){
       burst(player.x,player.y,30,'#93c5fd'); shake=Math.max(shake,8);
       logEl.innerHTML='<b>BASARA 2 — DUA NAGA BERPUTAR!</b> Dua naga petir berputar melingkar dan melebar ke seluruh arena selama 7,5 detik — semua musuh kena stun 1,5 detik + DPS naga besar!';
     } else {
-      dragonT=1800; burst(player.x,player.y,34,'#fde047'); beep(90,0.4,'sawtooth',0.1);
-      logEl.innerHTML='<b>BASARA 3 — BERUBAH MENJADI NAGA! (30 detik)</b> Basic Attack jadi jarak jauh (lempar bola petir), Jurus 1 jadi Semburan Petir, Jurus 2 jadi Lingkaran Petir. Timer tampil di HUD.';
+      dragonT=1800; dragonChain=0; burst(player.x,player.y,34,'#fde047'); beep(90,0.4,'sawtooth',0.1);
+      logEl.innerHTML='<b>BASARA 3 — BERUBAH MENJADI NAGA! (30 detik)</b> Basic Attack jadi jarak jauh (lempar bola petir) dengan <b>RANTAI DAMAGE EKSPONENSIAL</b>: setiap bola petir yang KENA, damage-nya DUA KALI LIPAT hit sebelumnya (30 → 60 → 120 → 240 → …)! Rantai hanya reset saat bentuk naga berakhir. Jurus 1 jadi Semburan Petir, Jurus 2 jadi Lingkaran Petir. Rantai & timer tampil di HUD.';
     }
   } else if(key==='yukimura'){
     if(lv===1){
@@ -1291,7 +1292,7 @@ function update(){
   }
   var c=player.char;
   if(player.buffT>0) player.buffT--;
-  if(dragonT>0) dragonT--;
+  if(dragonT>0){ dragonT--; if(dragonT===0) dragonChain=0; } // RANTAI NAGA reset HANYA saat bentuk naga (Basara 3) berakhir — TIDAK reset karena kena serangan musuh
   if(powerT>0) powerT--;
   if(domiT>0) domiT--;
   if(basaraSlowT>0){ basaraSlowT--; if(animT%14===0 && player.hp>0) player.hp=Math.min(player.maxHp, player.hp+2); }
@@ -1623,6 +1624,14 @@ function update(){
     enemies.forEach(function(e){
       if(e.dead) return;
       if(Math.hypot(e.x-pr.x,e.y-pr.y) < pr.r+e.r){
+        // RANTAI NAGA (Basara 3 Masamune playable): basic attack bentuk naga yang KENA menaikkan rantai —
+        // damage hit ini = baseDmg x 2^(hit-1): 30 → 60 → 120 → 240 → … Diperhitungkan SEKALI per proyektil.
+        if(pr.dragonBasic && !pr.chainCounted){
+          pr.chainCounted=true; dragonChain++;
+          pr.dmg=pr.baseDmg*Math.pow(2, dragonChain-1);
+          floaters.push({x:e.x, y:e.y-e.r-16, t:52, text:'-'+Math.round(pr.dmg).toLocaleString('id-ID')+' ⚡HIT '+dragonChain+' (x'+Math.pow(2,dragonChain-1).toLocaleString('id-ID')+')', color:'#fde047'});
+          burst(e.x,e.y,12,'#fde047'); shake=Math.max(shake, Math.min(8, 2+dragonChain));
+        }
         if(e.type!=='boss'){ var l=Math.hypot(e.x-player.x,e.y-player.y)||1; e.knockX+=(e.x-player.x)/l*(pr.type==='fireball'?10:7); e.knockY+=(e.y-player.y)/l*(pr.type==='fireball'?10:7); }
         damageEnemy(e, pr.dmg);
         combo++; totalHits++; comboTimer=150; player.basara=Math.min(300, player.basara+4);
@@ -1658,7 +1667,7 @@ function updateHUD(){
   hudWave.textContent=wave; var hsn=$('hudStageName'); if(hsn) hsn.textContent=STAGE_NAMES[wave]||''; hudKO.textContent=ko; hudScore.textContent=score.toLocaleString('id-ID');
   hudLeft.textContent=enemies? enemies.length+toSpawn : 0;
   var fxTxt='';
-  if(player){ if(dragonT>0) fxTxt+=' 🐉NAGA '+Math.ceil(dragonT/60)+'dtk'; if(powerT>0) fxTxt+=' ✨3xSTAT '+Math.ceil(powerT/60)+'dtk'; if(domiT>0) fxTxt+=' 💜DOMI '+Math.ceil(domiT/60)+'dtk'; if(basaraSlowT>0) fxTxt+=' 🕐SLOW+REGEN '+Math.ceil(basaraSlowT/60)+'dtk'; if(cannonRainT>0) fxTxt+=' 💣MERIAM '+Math.ceil(cannonRainT/60)+'dtk'; if(player.buffT>0) fxTxt+=' 🔥JURUS '+Math.ceil(player.buffT/60)+'dtk'; if(player.elecT>0) fxTxt+=' ⚡SETRUM '+Math.ceil(player.elecT/60)+'dtk'; if(player.spdBuffT>0) fxTxt+=' 💨ATK SPEED '+Math.ceil(player.spdBuffT/60)+'dtk'; if(player.slowT>0) fxTxt+=' 🕐SLOW+REGEN '+Math.ceil(player.slowT/60)+'dtk'; if(vortexes.length) fxTxt+=' 🌀VORTEX AKTIF'; allies.forEach(function(a){ fxTxt+=' ⚔️'+(a.name||'SEKUTU')+' '+Math.ceil(a.t/60)+'dtk ♥'+Math.max(0,Math.ceil(a.hp||0))+'HP'; }); }
+  if(player){ if(dragonT>0) fxTxt+=' 🐉NAGA '+Math.ceil(dragonT/60)+'dtk ⚡RANTAI NAGA: Hit ke-'+(dragonChain+1)+' — Damage x'+Math.pow(2,dragonChain).toLocaleString('id-ID'); if(powerT>0) fxTxt+=' ✨3xSTAT '+Math.ceil(powerT/60)+'dtk'; if(domiT>0) fxTxt+=' 💜DOMI '+Math.ceil(domiT/60)+'dtk'; if(basaraSlowT>0) fxTxt+=' 🕐SLOW+REGEN '+Math.ceil(basaraSlowT/60)+'dtk'; if(cannonRainT>0) fxTxt+=' 💣MERIAM '+Math.ceil(cannonRainT/60)+'dtk'; if(player.buffT>0) fxTxt+=' 🔥JURUS '+Math.ceil(player.buffT/60)+'dtk'; if(player.elecT>0) fxTxt+=' ⚡SETRUM '+Math.ceil(player.elecT/60)+'dtk'; if(player.spdBuffT>0) fxTxt+=' 💨ATK SPEED '+Math.ceil(player.spdBuffT/60)+'dtk'; if(player.slowT>0) fxTxt+=' 🕐SLOW+REGEN '+Math.ceil(player.slowT/60)+'dtk'; if(vortexes.length) fxTxt+=' 🌀VORTEX AKTIF'; allies.forEach(function(a){ fxTxt+=' ⚔️'+(a.name||'SEKUTU')+' '+Math.ceil(a.t/60)+'dtk ♥'+Math.max(0,Math.ceil(a.hp||0))+'HP'; }); }
   hudCombo.textContent= (combo>=5 ? combo+' HIT!' : (combo>0? combo+' hit':'')) + fxTxt;
   hudName.textContent=CHARS[selected].name;
   var hd=$('hudDiff'); if(hd) hd.textContent=diffLabel()+' ('+diffMul()+'x)';
@@ -2182,7 +2191,7 @@ function draw(){
     ctx.strokeStyle='#ecfccb'; ctx.lineWidth=2; var ka=animT*0.05; ctx.beginPath(); ctx.moveTo(player.x,player.y-28); ctx.lineTo(player.x+Math.cos(ka)*8, player.y-28+Math.sin(ka)*8); ctx.stroke();
     ctx.fillStyle='#d9f99d'; ctx.font='800 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('🕐 WAKTU MELAMBAT + REGEN',player.x,player.y-50); ctx.restore();
   }
-  if(selected==='masamune' && dragonT>0){ ctx.save(); ctx.strokeStyle='rgba(250,204,21,'+(0.6+0.3*Math.sin(animT*0.4))+')'; ctx.lineWidth=3; ctx.shadowColor='#facc15'; ctx.shadowBlur=14; ctx.beginPath(); ctx.arc(player.x,player.y,34+3*Math.sin(animT*0.3),0,7); ctx.stroke(); ctx.fillStyle='#fef08a'; ctx.font='800 12px sans-serif'; ctx.textAlign='center'; ctx.fillText('🐉 MODE NAGA • '+Math.ceil(dragonT/60)+'dtk • ATK = BOLA PETIR', player.x, player.y-58); ctx.restore(); }
+  if(selected==='masamune' && dragonT>0){ ctx.save(); ctx.strokeStyle='rgba(250,204,21,'+(0.6+0.3*Math.sin(animT*0.4))+')'; ctx.lineWidth=3; ctx.shadowColor='#facc15'; ctx.shadowBlur=14; ctx.beginPath(); ctx.arc(player.x,player.y,34+3*Math.sin(animT*0.3),0,7); ctx.stroke(); ctx.fillStyle='#fef08a'; ctx.font='800 12px sans-serif'; ctx.textAlign='center'; ctx.fillText('🐉 MODE NAGA • '+Math.ceil(dragonT/60)+'dtk • RANTAI HIT '+dragonChain+' — DMG BERIKUTNYA x'+Math.pow(2,dragonChain).toLocaleString('id-ID'), player.x, player.y-58); ctx.restore(); }
   if(!blink) drawPlayerSprite();
   // Angka melayang (Regenerasi Jokowi: +HP hijau naik & memudar di atas kepalanya)
   floaters.forEach(function(f){
@@ -2758,7 +2767,7 @@ showScreen('char');
 /* Anti versi lama: bila sesi ini masih memegang salinan build sebelumnya,
    muat ulang sekali supaya yang tampil selalu build 7 stage terbaru. */
 (function(){
-  var BUILD='op-skill-range-v3-20261204';
+  var BUILD='op-dragon-chain-v4-20261204';
   try{
     var prev=sessionStorage.getItem('sb_build');
     if(prev && prev!==BUILD){
